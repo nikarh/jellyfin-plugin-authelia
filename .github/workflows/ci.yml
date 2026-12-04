@@ -17,7 +17,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # Builds and unit-tests the plugin for every Jellyfin version it supports, then installs each
       # build in real Jellyfin servers (e2e/servers) and logs in through a real Authelia.
       - name: Unit and end-to-end tests
