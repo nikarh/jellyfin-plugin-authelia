@@ -5,9 +5,15 @@ on:
     types:
       - released
 
+# Uploading to the release needs GITHUB_TOKEN to write; the manifest goes to main as nikarh-release-bot,
+# which is on the bypass list of the main ruleset (a commit made in a workflow has no CI checks yet).
+permissions:
+  contents: write
+
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
     name: Build & Release
 
     steps:
@@ -15,6 +21,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
+          persist-credentials: false
       - name: Setup dotnet
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
@@ -35,9 +42,20 @@ jobs:
           file: ./artifacts/authelia-authentication*.zip
           tag: ${{ github.ref }}
           file_glob: true
-      - name: Update manifest
-        uses: stefanzweifel/git-auto-commit-action@d0b01107b5db882071f96de5dd4b54961ea93f4c # v7.2.1
+      # Created only now, so that the build never runs next to it.
+      - name: Release bot token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        id: token
         with:
-          branch: main
-          commit_message: Update repo manifest
-          file_pattern: manifest.json
+          client-id: ${{ secrets.APP_CLIENT_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          permission-contents: write
+      - name: Update manifest
+        env:
+          TOKEN: ${{ steps.token.outputs.token }}
+        run: |
+          git add manifest.json
+          git -c user.name='nikarh-release-bot[bot]' \
+              -c user.email='155265702+nikarh-release-bot[bot]@users.noreply.github.com' \
+              commit -m 'Update repo manifest'
+          git push "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:main
