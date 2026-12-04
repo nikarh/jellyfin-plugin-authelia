@@ -9,6 +9,30 @@
         "imageUrl": "https://raw.githubusercontent.com/nikarh/jellyfin-plugin-authelia/master/logo.png",
         "versions": [
             {
+                "version": "1.0.19.1204",
+                "changelog": "### Added\n- Jellyfin 10.11 is supported again. Every release is now built once per range of Jellyfin versions:\n  10.11, 12.0 to 12.3, and 12.4 and newer, and Jellyfin installs the build that matches it",
+                "targetAbi": "12.4.0.0",
+                "sourceUrl": "https://github.com/nikarh/jellyfin-plugin-authelia/releases/download/1.0.19/authelia-authentication_1.0.19.1204.zip",
+                "checksum": "80e5c848180fa628fef8a15f0ec64726",
+                "timestamp": "2026-12-04T21:22:03Z"
+            },
+            {
+                "version": "1.0.19.1200",
+                "changelog": "### Added\n- Jellyfin 10.11 is supported again. Every release is now built once per range of Jellyfin versions:\n  10.11, 12.0 to 12.3, and 12.4 and newer, and Jellyfin installs the build that matches it",
+                "targetAbi": "12.0.0.0",
+                "sourceUrl": "https://github.com/nikarh/jellyfin-plugin-authelia/releases/download/1.0.19/authelia-authentication_1.0.19.1200.zip",
+                "checksum": "85e217068037a0d2b1cd6ddb3da96063",
+                "timestamp": "2026-12-04T21:22:00Z"
+            },
+            {
+                "version": "1.0.19.1011",
+                "changelog": "### Added\n- Jellyfin 10.11 is supported again. Every release is now built once per range of Jellyfin versions:\n  10.11, 12.0 to 12.3, and 12.4 and newer, and Jellyfin installs the build that matches it",
+                "targetAbi": "10.11.0.0",
+                "sourceUrl": "https://github.com/nikarh/jellyfin-plugin-authelia/releases/download/1.0.19/authelia-authentication_1.0.19.1011.zip",
+                "checksum": "c708725d53d92f2802ea6bee203475d5",
+                "timestamp": "2026-12-04T21:21:56Z"
+            },
+            {
                 "version": "1.0.18.0",
                 "changelog": "### Fixed\n- TLS settings: the Authelia server certificate is now always validated against the server hostname,\n  and the default system validation is used when no custom root CA is configured",
                 "targetAbi": "12.0.0.0",
