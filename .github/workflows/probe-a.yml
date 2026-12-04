@@ -1,0 +1,125 @@
+name: probe-a
+
+# Dependabot updates a package reference but not the per-Jellyfin-version lock files
+# (packages.<version>.lock.json, see Directory.Build.props), so CI's locked restore fails on its pull
+# requests. This regenerates them and pushes the result to the pull request's branch.
+#
+# pull_request_target, because a pull_request run started by Dependabot gets neither secrets nor a token
+# that can push. It runs only for Dependabot's own branches in this repository, and the workflow and its
+# actions are always the ones on main, never the pull request's.
+#
+# Two jobs, so that code from the pull request and a token that can push never meet:
+# - regenerate runs the restore on the pull request's code, with a read-only token and no secrets, and
+#   hands over the changed lock files as an artifact;
+# - push takes nothing from the pull request but those files, checks that they are lock files only, and
+#   pushes them as nikarh-release-bot (a push with GITHUB_TOKEN would not start CI again).
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dependabot-lock-files-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  regenerate:
+    if: >-
+      true
+      && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    name: Regenerate lock files
+    outputs:
+      changed: ${{ steps.collect.outputs.changed }}
+
+    steps:
+      - name: Checkout the pull request
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Setup dotnet
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+      - name: Regenerate lock files
+        run: scripts/update-lock-files.sh
+      - name: Collect the changed lock files
+        id: collect
+        run: |
+          mkdir "$RUNNER_TEMP/lock-files"
+          git ls-files --modified --others --exclude-standard -- '*packages*.lock.json' \
+            | xargs --no-run-if-empty cp --parents --target-directory="$RUNNER_TEMP/lock-files"
+          if [ -z "$(ls -A "$RUNNER_TEMP/lock-files")" ]; then
+            echo "The lock files are up to date."
+            echo changed=false >> "$GITHUB_OUTPUT"
+          else
+            find "$RUNNER_TEMP/lock-files" -type f
+            echo changed=true >> "$GITHUB_OUTPUT"
+          fi
+      - name: Hand them over
+        if: steps.collect.outputs.changed == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: lock-files
+          path: ${{ runner.temp }}/lock-files
+          retention-days: 1
+
+  push:
+    needs: regenerate
+    if: needs.regenerate.outputs.changed == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    name: Push lock files
+
+    steps:
+      - name: Release bot token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        id: token
+        with:
+          client-id: ${{ secrets.APP_CLIENT_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          # Without owner/repositories the token is only for this repository; it needs nothing but
+          # pushing to it.
+          permission-contents: write
+      - name: Checkout the pull request
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          token: ${{ steps.token.outputs.token }}
+      - name: Take the lock files
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: lock-files
+          path: ${{ runner.temp }}/lock-files
+      - name: Check and apply them
+        run: |
+          # Only regular files named like a lock file, next to a project of this repository.
+          cd "$RUNNER_TEMP/lock-files"
+          if [ -n "$(find . ! -type f ! -type d)" ]; then
+            echo "::error::The artifact holds something other than files."
+            exit 1
+          fi
+          find . -type f -printf '%P\n' | while read -r file; do
+            if ! [[ $file =~ ^([A-Za-z0-9_-][A-Za-z0-9._-]*/)*packages(\.[0-9]+\.[0-9]+)?\.lock\.json$ ]] \
+              || [[ $file == *..* ]] \
+              || ! compgen -G "$GITHUB_WORKSPACE/$(dirname "$file")/*.csproj" > /dev/null; then
+              echo "::error::Not a lock file of this repository: $file"
+              exit 1
+            fi
+            python3 -m json.tool "$file" > /dev/null
+            cp "$file" "$GITHUB_WORKSPACE/$file"
+          done
+      - name: Push them
+        env:
+          BRANCH: ${{ github.event.pull_request.head.ref }}
+        run: |
+          git add --all -- '*packages*.lock.json'
+          git -c user.name='nikarh-release-bot[bot]' \
+              -c user.email='155265702+nikarh-release-bot[bot]@users.noreply.github.com' \
+              commit -m 'chore: update NuGet lock files'
+          # Fails if Dependabot moved the branch meanwhile; its new commit starts this workflow again.
+          git push origin "HEAD:refs/heads/$BRANCH"

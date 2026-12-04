@@ -1,0 +1,14 @@
+name: probe-b
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+concurrency:
+  group: probe-b-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  one:
+    runs-on: ubuntu-24.04
+    steps:
+      - run: echo hi
