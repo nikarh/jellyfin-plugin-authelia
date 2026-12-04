@@ -6,21 +6,21 @@ on:
     branches:
       - main
 
+permissions:
+  contents: read
+
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     name: Build & Test
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
-      - name: Setup dotnet
-        uses: actions/setup-dotnet@v6
-        with:
-          dotnet-version: 10.0.x
-      - name: Restore nuget packages
-        run: dotnet restore Authelia-Auth.sln --locked-mode
-      - name: Build
-        run: dotnet build Authelia-Auth.sln --no-restore --configuration Release
-      - name: Test
-        run: dotnet test Authelia-Auth.sln --no-build --configuration Release
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Builds and unit-tests the plugin for every Jellyfin version it supports, then installs each
+      # build in real Jellyfin servers (e2e/servers) and logs in through a real Authelia.
+      - name: Unit and end-to-end tests
+        run: e2e/run.sh
+        env:
+          CONTAINER_ENGINE: docker

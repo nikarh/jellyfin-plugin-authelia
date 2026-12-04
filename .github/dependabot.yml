@@ -14,8 +14,8 @@ updates:
       prefix: chore
       include: scope
     ignore:
+      # Each build compiles against the oldest Jellyfin of its range on purpose, see Directory.Build.props.
       - dependency-name: "Jellyfin.Controller"
-        update-types: ["version-update:semver-patch"]
 
   # Fetch and update latest `github-actions` pkgs
   - package-ecosystem: github-actions

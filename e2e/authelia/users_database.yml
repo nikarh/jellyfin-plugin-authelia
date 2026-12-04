@@ -1,0 +1,21 @@
+# Passwords are "<username>-password".
+users:
+  alice:
+    displayname: 'Alice Admin'
+    password: '$argon2id$v=19$m=65536,t=3,p=4$XYZ7qtTf03lxYpgCL1GJZQ$xM0wxC/+8o5hGdVkhSR2/MDZdSXk/i8V1QTUgwI8v0Y'
+    email: 'alice@example.test'
+    groups:
+      - 'jellyfin'
+      - 'jellyfin-admins'
+  bob:
+    displayname: 'Bob User'
+    password: '$argon2id$v=19$m=65536,t=3,p=4$rXmAdRcFYyNKN2KaWWZUgA$P9e1QTsKgK9ZHXoWe+Sv79UDfPoAD1L5sWUWMiq2qRY'
+    email: 'bob@example.test'
+    groups:
+      - 'jellyfin'
+  # Valid credentials, but no access to Jellyfin.
+  carol:
+    displayname: 'Carol Outsider'
+    password: '$argon2id$v=19$m=65536,t=3,p=4$ecV3JC9Vx1KApTYe/uFpjA$yds61ulEDE+AabwL/OmFf9JnF0njTy80Ym0TlwUZZXA'
+    email: 'carol@example.test'
+    groups: []

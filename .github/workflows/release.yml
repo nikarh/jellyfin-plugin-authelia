@@ -4,42 +4,58 @@ on:
   release:
     types:
       - released
-    branches: main
+
+# Uploading to the release needs GITHUB_TOKEN to write; the manifest goes to main as nikarh-release-bot,
+# which is on the bypass list of the main ruleset (a commit made in a workflow has no CI checks yet).
+permissions:
+  contents: write
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
     name: Build & Release
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
+          persist-credentials: false
       - name: Setup dotnet
-        uses: actions/setup-dotnet@v6
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: 10.0.x
-      - name: Restore nuget packages
-        run: dotnet restore Authelia-Auth/Authelia-Auth.csproj
       - name: Setup python
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
-      - name: Install JPRM
-        run: python -m pip install jprm
-      - name: Run JPRM
-        run: python build_plugin.py --version=${GITHUB_REF#refs/*/}
+      - name: Install PyYAML
+        run: python -m pip install pyyaml
+      # One zip per supported Jellyfin version, see build_plugin.py.
+      - name: Build
+        run: python build_plugin.py --version="${GITHUB_REF#refs/*/}" --manifest
       - name: Update release
-        uses: svenstaro/upload-release-action@v2
+        uses: svenstaro/upload-release-action@29e53e917877a24fad85510ded594ab3c9ca12de # 2.11.5
         with:
           repo_token: ${{ secrets.GITHUB_TOKEN }}
           file: ./artifacts/authelia-authentication*.zip
           tag: ${{ github.ref }}
           file_glob: true
-      - name: Update manifest
-        uses: stefanzweifel/git-auto-commit-action@v7
+      # Created only now, so that the build never runs next to it.
+      - name: Release bot token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        id: token
         with:
-          branch: main
-          commit_message: Update repo manifest
-          file_pattern: manifest.json
+          client-id: ${{ secrets.APP_CLIENT_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          permission-contents: write
+      - name: Update manifest
+        env:
+          TOKEN: ${{ steps.token.outputs.token }}
+        run: |
+          git add manifest.json
+          git -c user.name='nikarh-release-bot[bot]' \
+              -c user.email='155265702+nikarh-release-bot[bot]@users.noreply.github.com' \
+              commit -m 'Update repo manifest'
+          git push "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:main

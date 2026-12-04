@@ -7,3 +7,4 @@
 .idea
 artifacts
 authelia-authentication
+/e2e/.out

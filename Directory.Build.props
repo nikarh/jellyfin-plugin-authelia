@@ -1,0 +1,64 @@
+<Project>
+  <!--
+    One build of the plugin per range of Jellyfin versions, chosen with -p:JellyfinVersion=<flavour>.
+
+    A plugin references the Jellyfin assemblies by version, and .NET refuses to load it on a server whose
+    assemblies are older than the ones it was compiled against. So each flavour compiles against the
+    lowest Jellyfin.Controller of its range, and declares that version as its targetAbi, below which
+    Jellyfin will neither offer nor load it.
+
+    | Flavour | Jellyfin      | Compiled against | Framework |
+    |=========|===============|==================|===========|
+    | 10.11   | 10.11.x       | 10.11.0          | net9.0    |
+    | 12.0    | 12.0 - 12.3   | 12.0.0           | net10.0   |
+    | 12.4    | 12.4 and up   | 12.4.0           | net10.0   |
+
+    Each flavour also gets its own obj/ and bin/, so that switching between them never mixes restores, and
+    its own NuGet lock file, packages.<flavour>.lock.json. scripts/update-lock-files.sh regenerates them
+    all; on Dependabot's pull requests, .github/workflows/dependabot-lock-files.yml does it.
+  -->
+  <PropertyGroup>
+    <!-- Every flavour, oldest first. Releases, CI and the end-to-end tests build each of them. -->
+    <JellyfinVersions>10.11;12.0;12.4</JellyfinVersions>
+    <JellyfinVersion Condition="'$(JellyfinVersion)' == ''">12.4</JellyfinVersion>
+  </PropertyGroup>
+
+  <Choose>
+    <When Condition="'$(JellyfinVersion)' == '10.11'">
+      <PropertyGroup>
+        <JellyfinPackageVersion>10.11.0</JellyfinPackageVersion>
+        <JellyfinTargetFramework>net9.0</JellyfinTargetFramework>
+        <JellyfinConstants>JELLYFIN_10_11</JellyfinConstants>
+      </PropertyGroup>
+    </When>
+    <When Condition="'$(JellyfinVersion)' == '12.0'">
+      <PropertyGroup>
+        <JellyfinPackageVersion>12.0.0</JellyfinPackageVersion>
+        <JellyfinTargetFramework>net10.0</JellyfinTargetFramework>
+        <JellyfinConstants>JELLYFIN_12_0</JellyfinConstants>
+      </PropertyGroup>
+    </When>
+    <When Condition="'$(JellyfinVersion)' == '12.4'">
+      <PropertyGroup>
+        <JellyfinPackageVersion>12.4.0</JellyfinPackageVersion>
+        <JellyfinTargetFramework>net10.0</JellyfinTargetFramework>
+        <JellyfinConstants>JELLYFIN_12_4</JellyfinConstants>
+      </PropertyGroup>
+    </When>
+  </Choose>
+
+  <PropertyGroup>
+    <JellyfinTargetAbi>$(JellyfinPackageVersion).0</JellyfinTargetAbi>
+    <DefineConstants>$(DefineConstants);$(JellyfinConstants)</DefineConstants>
+    <BaseIntermediateOutputPath>obj/$(JellyfinVersion)/</BaseIntermediateOutputPath>
+    <BaseOutputPath>bin/$(JellyfinVersion)/</BaseOutputPath>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <NuGetLockFilePath>$(MSBuildProjectDirectory)/packages.$(JellyfinVersion).lock.json</NuGetLockFilePath>
+    <!-- The other flavours' obj/ and bin/ are no sources of this one. -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);obj/**;bin/**</DefaultItemExcludes>
+  </PropertyGroup>
+
+  <Target Name="CheckJellyfinVersion" BeforeTargets="Restore;_CheckForInvalidConfigurationAndPlatform">
+    <Error Condition="'$(JellyfinPackageVersion)' == ''" Text="Unknown JellyfinVersion '$(JellyfinVersion)', expected one of: $(JellyfinVersions)." />
+  </Target>
+</Project>
