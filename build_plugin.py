@@ -83,7 +83,11 @@ def build(config, release, jellyfin, output):
     with zipfile.ZipFile(zip_path, 'w', zipfile.ZIP_DEFLATED) as zf:
         for artifact in config['artifacts']:
             zf.write(os.path.join(publish_dir, artifact), artifact)
-        zf.writestr('meta.json', json.dumps(meta, indent=4, sort_keys=True))
+        # writestr would otherwise store the file as readable by its owner only.
+        info = zipfile.ZipInfo('meta.json', date_time=datetime.datetime.now().timetuple()[:6])
+        info.compress_type = zipfile.ZIP_DEFLATED
+        info.external_attr = 0o644 << 16
+        zf.writestr(info, json.dumps(meta, indent=4, sort_keys=True))
 
     print(f'Jellyfin {jellyfin}: {zip_path} (targetAbi {target_abi})')
     return zip_path, meta

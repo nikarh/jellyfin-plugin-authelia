@@ -44,9 +44,10 @@ echo "==> Builder image"
 "$engine" build -q -t "$builder_image" -f e2e/build.Containerfile e2e >/dev/null
 
 echo "==> Unit tests and packages of every build, TLS certificates for Authelia"
-rm -rf "$out"
-mkdir -p "$out"
+# The builder deletes and opens up its own output: with rootful docker, its files belong to root.
 builder "$builder_image" bash -euo pipefail -c '
+    rm -rf e2e/.out
+    trap "chmod -R a+rX /src/e2e/.out" EXIT
     for flavour in $(dotnet msbuild Authelia-Auth/Authelia-Auth.csproj -nologo -getProperty:JellyfinVersions | tr ";" " "); do
         echo "--> Jellyfin $flavour"
         dotnet test Authelia-Auth.sln -nologo -v q -c Release -p:JellyfinVersion=$flavour -p:RestoreLockedMode=true
