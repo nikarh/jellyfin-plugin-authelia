@@ -1,0 +1,60 @@
+name: Dependabot lock files
+
+# Dependabot updates a package reference but not the per-Jellyfin-version lock files
+# (packages.<version>.lock.json, see Directory.Build.props), so CI's locked restore fails on its pull
+# requests. This regenerates them and pushes the result to the pull request's branch.
+#
+# pull_request_target, because a pull_request run started by Dependabot gets neither secrets nor a token
+# that can push. It runs only for Dependabot's own branches in this repository, and the only thing it
+# runs from the branch is a NuGet restore.
+#
+# The push is made as nikarh-release-bot: a push with GITHUB_TOKEN would not start CI again.
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dependabot-lock-files-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  update:
+    if: >-
+      github.event.pull_request.user.login == 'dependabot[bot]'
+      && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    name: Update lock files
+
+    steps:
+      - name: Release bot token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        id: token
+        with:
+          client-id: ${{ secrets.APP_CLIENT_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+      - name: Checkout the pull request
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.ref }}
+          token: ${{ steps.token.outputs.token }}
+      - name: Setup dotnet
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - name: Regenerate lock files
+        run: scripts/update-lock-files.sh
+      - name: Push them
+        run: |
+          git add --all -- '*packages*.lock.json'
+          if git diff --cached --quiet; then
+            echo "The lock files are up to date."
+            exit 0
+          fi
+          git -c user.name='nikarh-release-bot[bot]' \
+              -c user.email='155265702+nikarh-release-bot[bot]@users.noreply.github.com' \
+              commit -m 'chore: update NuGet lock files'
+          git push

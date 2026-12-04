@@ -17,9 +17,21 @@ The main drawback of this approach is that only username+password authentication
 
 The plugin will automatically create a new Jellyfin user upon successful authentication. Any valid Authelia user can log in to Jellyfin.
 
+## Jellyfin versions
+
+Every release is built once per range of Jellyfin versions, and Jellyfin installs the right build from the plugin repository by itself:
+
+| Jellyfin      | Plugin version of release 1.0.N |
+|---------------|---------------------------------|
+| 10.11         | 1.0.N.1011                      |
+| 12.0 – 12.3   | 1.0.N.1200                      |
+| 12.4 and up   | 1.0.N.1204                      |
+
+A plugin can't load on a Jellyfin older than the one it was compiled against, so each build is compiled against the oldest Jellyfin of its range (see [Directory.Build.props](./Directory.Build.props)).
+
 ## Username case sensitivity
 
-Jellyfin 12.0 treats usernames as **case-insensitive**: `Alice` and `alice` are the same Jellyfin account, and two users that differ only by capitalization cannot exist.
+Jellyfin treats usernames as **case-insensitive**: `Alice` and `alice` are the same Jellyfin account, and two users that differ only by capitalization cannot exist.
 
 Authelia treats usernames as **case-sensitive**. Jellyfin stores each user under the casing they were created with, so the plugin authenticates using that stored username rather than whatever was typed:
 
@@ -48,6 +60,29 @@ server:
             auth-request:
                 implementation: 'AuthRequest'
 ```
+
+## Development
+
+`dotnet build` and `dotnet test` build for the newest Jellyfin; `-p:JellyfinVersion=10.11` (or `12.0`) picks another one. `python build_plugin.py` packages every build into `artifacts/`.
+
+Each Jellyfin version has its own NuGet lock files (`packages.<version>.lock.json`), and releases and tests restore in locked mode. After changing a package reference, run `scripts/update-lock-files.sh`. On Dependabot's pull requests, the [Dependabot lock files](./.github/workflows/dependabot-lock-files.yml) workflow does it and pushes the result as nikarh-release-bot.
+
+The plugin code is the same for every version. Where a Jellyfin API differs, `#if JELLYFIN_10_11` (`JELLYFIN_12_0`, `JELLYFIN_12_4`) tells them apart.
+
+### Tests
+
+```sh
+e2e/run.sh            # every server in e2e/servers
+e2e/run.sh 10.11 12.4 # only these jellyfin/jellyfin image tags
+```
+
+This needs only rootless podman, or docker with `CONTAINER_ENGINE=docker`; everything else runs in containers. It does three things:
+
+1. Runs the unit tests of every build.
+2. Packages each build as a release would.
+3. For every server in [e2e/servers](./e2e/servers) (the oldest and newest Jellyfin of each build's range), installs that build in a fresh Jellyfin next to a real Authelia ([e2e/authelia](./e2e/authelia), over TLS with a throwaway root CA). It then runs [Authelia-Auth.E2E](./Authelia-Auth.E2E) against them: the plugin loads, users log in and get created with admin rights from their Authelia group, and wrong credentials and users without access are refused.
+
+CI runs the same script.
 
 ## License
 

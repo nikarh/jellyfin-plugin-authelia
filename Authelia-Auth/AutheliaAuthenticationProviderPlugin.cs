@@ -62,7 +62,7 @@ namespace Jellyfin.Plugin.Authelia_Auth
             var userManager = _applicationHost.Resolve<IUserManager>();
             var config = AutheliaPlugin.Instance.Configuration;
 
-            // Jellyfin 12+ resolves users case-insensitively and may already have the matching account.
+            // Jellyfin resolves users case-insensitively and may already have the matching account.
             var user = resolvedUser;
             if (user == null)
             {
@@ -126,5 +126,13 @@ namespace Jellyfin.Plugin.Authelia_Auth
         {
             throw new NotImplementedException();
         }
+#if JELLYFIN_10_11
+
+        /// <inheritdoc />
+        public bool HasPassword(User user)
+        {
+            return true;
+        }
+#endif
     }
 }

@@ -1,9 +1,9 @@
 name: "Authelia Authentication"
 guid: "6bb8dbba-2aaa-4b19-9da4-f3bbb6c44091"
 imageUrl: "https://raw.githubusercontent.com/nikarh/jellyfin-plugin-authelia/master/logo.png"
-version: "18"
-targetAbi: "12.0.0.0"
-framework: "net10.0"
+# The release version is 1.0.<version>; build_plugin.py builds it once per Jellyfin version, each with
+# its own targetAbi (see Directory.Build.props).
+version: "19"
 owner: "nikarh"
 overview: "Authenticate users via Authelia"
 description: |
@@ -15,6 +15,6 @@ category: "Administration"
 artifacts:
   - "Authelia-Auth.dll"
 changelog: |2-
-  ### Fixed
-  - TLS settings: the Authelia server certificate is now always validated against the server hostname,
-    and the default system validation is used when no custom root CA is configured
+  ### Added
+  - Jellyfin 10.11 is supported again. Every release is now built once per range of Jellyfin versions:
+    10.11, 12.0 to 12.3, and 12.4 and newer, and Jellyfin installs the build that matches it
