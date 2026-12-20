@@ -73,6 +73,9 @@ jobs:
     if: needs.regenerate.outputs.changed == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    # The release bot's key is in the release environment, which takes only main (the ref pull_request_target
+    # runs on) and release tags.
+    environment: release
     name: Push lock files
 
     steps:
