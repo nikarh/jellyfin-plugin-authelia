@@ -1,4 +1,6 @@
 version: 2
+# Every update waits a week after its release before it's proposed (cooldown): a compromised release of an action or
+# a package is usually found and pulled within days. Security updates don't wait.
 updates:
   # Fetch and update latest `nuget` pkgs
   - package-ecosystem: nuget
@@ -13,6 +15,8 @@ updates:
     commit-message:
       prefix: chore
       include: scope
+    cooldown:
+      default-days: 7
     ignore:
       # Each build compiles against the oldest Jellyfin of its range on purpose, see Directory.Build.props.
       - dependency-name: "Jellyfin.Controller"
@@ -30,6 +34,5 @@ updates:
     commit-message:
       prefix: ci
       include: scope
-    # A new action release waits a week before it's proposed: bad releases are usually pulled by then.
     cooldown:
       default-days: 7
