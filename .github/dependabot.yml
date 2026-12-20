@@ -30,3 +30,6 @@ updates:
     commit-message:
       prefix: ci
       include: scope
+    # A new action release waits a week before it's proposed: bad releases are usually pulled by then.
+    cooldown:
+      default-days: 7
